@@ -1,0 +1,27 @@
+# Logs & runtime state
+*.log
+*.pid
+.*.pid
+*.jsonl
+session.json
+concat.txt
+
+# Media outputs
+recordings/
+relay/
+*.mp4
+*.ts
+*.mkv
+*.flv
+
+# Secrets & cookies
+*cookies*.txt
+.secrets/
+.env
+.env.*
+
+# OS / Python
+.DS_Store
+__pycache__/
+*.pyc
+.venv/

@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="zh"><head><meta charset="utf-8">
+<style>
+  body{margin:0;color:var(--foreground);font-family:inherit;font-size:13px}
+  .row{display:flex;flex-wrap:wrap;gap:10px}
+  .box{flex:1 1 120px;border:1px solid var(--border);border-radius:10px;padding:10px 12px;background:var(--card)}
+  .k{font-size:11px;color:var(--muted-foreground);letter-spacing:.04em;text-transform:uppercase}
+  .v{font-size:20px;font-weight:600;margin-top:4px;font-variant-numeric:tabular-nums}
+  .v.sm{font-size:13px;font-weight:500;word-break:break-all}
+  .badge{display:inline-block;padding:2px 9px;border-radius:99px;font-size:12px;font-weight:600}
+  .ok{color:var(--accent);border:1px solid var(--accent)}
+  .bad{border:1px solid currentColor;opacity:.85}
+  .spark{display:flex;align-items:flex-end;gap:2px;height:40px;margin-top:8px}
+  .spark i{flex:1;background:var(--accent);opacity:.5;border-radius:1px 1px 0 0;min-height:2px}
+  .foot{margin-top:8px;font-size:11px;color:var(--muted-foreground)}
+  a{color:var(--accent)}
+</style></head>
+<body>
+<div id="wrap">
+  <div class="row">
+    <div class="box"><div class="k">状态</div><div class="v"><span id="state" class="badge">连接中…</span></div></div>
+    <div class="box"><div class="k">已录</div><div class="v"><span id="total">—</span> MB</div></div>
+    <div class="box"><div class="k">速率</div><div class="v"><span id="rate">—</span> KB/s</div></div>
+    <div class="box"><div class="k">已录时长</div><div class="v" id="dur">—</div></div>
+    <div class="box"><div class="k">OBS</div><div class="v"><span id="obs" class="badge">—</span></div></div>
+  </div>
+  <div class="box" style="margin-top:10px"><div class="k">近 2 分钟写入</div><div class="spark" id="spark"></div></div>
+  <div class="foot" id="foot">数据源 http://127.0.0.1:8787/api/status</div>
+</div>
+<script>
+const API='http://127.0.0.1:8787/api/status';
+const q=id=>document.getElementById(id);
+function paint(s){
+  const m={recording:['录像中','ok'],slow:['偏慢','bad'],stalled:['已停滞','bad'],
+           waiting:['等待开播','bad'],'no-data':['无数据','bad']};
+  const [t,c]=m[s.state]||[s.state,'bad'];
+  q('state').textContent=t; q('state').className='badge '+c;
+  q('total').textContent=Number(s.total_mb).toFixed(1);
+  q('rate').textContent=Number(s.rate_kbps).toFixed(0);
+  q('dur').textContent=s.media_duration_sec?
+    (Math.floor(s.media_duration_sec/60)+'m'+Math.round(s.media_duration_sec%60)+'s'):'—';
+  const o=q('obs'); o.textContent=s.obs_publishing?'已推流':'未推流';
+  o.className='badge '+(s.obs_publishing?'ok':'bad');
+  q('spark').innerHTML=(s.spark||[]).map(v=>'<i style="height:'+Math.max(2,Math.round(v*100))+'%"></i>').join('');
+  q('foot').innerHTML='分片 '+s.segments+' · 当前 '+s.last_seg+' · 静默 '+s.idle_sec+'s · 余量 '+s.free_gb+'GB · <a href="http://127.0.0.1:8787/" target="_blank">打开完整面板</a>';
+}
+async function tick(){
+  try{
+    const r=await fetch(API,{cache:'no-store'}); paint(await r.json());
+  }catch(e){
+    q('state').textContent='监控服务未启动'; q('state').className='badge bad';
+    q('foot').textContent='请先启动 monitor/rec_monitor.py（我这边已启动则可能是浏览器阻止了 localhost 请求）';
+  }
+}
+setInterval(tick,2000); tick();
+</script></body></html>
