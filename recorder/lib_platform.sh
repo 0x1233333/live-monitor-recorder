@@ -40,8 +40,10 @@ build_ytdlp_args() {
                 YTDLP_ARGS+=(--cookies "$CK")
             fi
             if [ -n "$YT_EXTRA" ]; then
-                # shellcheck disable=SC2206
-                YTDLP_ARGS+=($YT_EXTRA)
+                local _tok
+                for _tok in $(printf '%s' "$YT_EXTRA"); do
+                    YTDLP_ARGS+=("$_tok")
+                done
             fi
             ;;
         x)
