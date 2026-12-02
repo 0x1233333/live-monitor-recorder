@@ -25,9 +25,13 @@ TITLE="${TITLE:-}"
 BASE="${BASE:-./recordings}"
 ROLE="${ROLE:-primary}"
 SEG_SECONDS="${SEG_SECONDS:-300}"
-STALL_SEC="${STALL_SEC:-20}"
+# 完整性优先：主录默认容忍 30s 抗主播端短卡，影子录默认 20s 错峰快速切线
+DEFAULT_STALL=30
+[ "$ROLE" = "shadow" ] && DEFAULT_STALL=20
+STALL_SEC="${STALL_SEC:-$DEFAULT_STALL}"
 ROTATE_SEC="${ROTATE_SEC:-0}"
 FORMAT="${FORMAT:-best}"
+LIVE_FROM_START="${LIVE_FROM_START:-0}"
 
 if [ -z "$URL" ] || [ -z "$TITLE" ]; then
     echo "用法: URL=<直播链接> TITLE=<标题> bash rec_stream.sh" >&2
@@ -121,12 +125,17 @@ while :; do
     SEQ=$((SEQ+1))
     segpre=$(printf '%03d' "$SEQ")
     build_ytdlp_args "$PLATFORM"
+    if [ "$LIVE_FROM_START" = "1" ] && [ "$SEQ" -eq 1 ]; then
+        YTDLP_ARGS+=(--live-from-start)
+    fi
     log "▶ 第 $SEQ 段 开录"
     (
         "$YTDLP" "${YTDLP_ARGS[@]}" -f "$FORMAT" -o - \
-            --retries infinite --fragment-retries infinite --retry-sleep 2 --socket-timeout 20 \
+            --retries infinite --fragment-retries infinite --retry-sleep 2 --socket-timeout 25 \
             "$URL" 2>>"$RUN/yt_${segpre}.log" | \
-        ffmpeg -hide_banner -loglevel warning -nostdin -i pipe:0 -c copy \
+        ffmpeg -hide_banner -loglevel warning -nostdin \
+            -fflags +genpts+igndts -err_detect ignore_err \
+            -i pipe:0 -c copy \
             -f segment -segment_time "$SEG_SECONDS" -reset_timestamps 1 \
             -segment_format mpegts "$RUN/s${segpre}_%03d.ts" 2>>"$RUN/ff_${segpre}.log"
         :

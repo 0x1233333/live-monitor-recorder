@@ -7,7 +7,9 @@
 - **多平台统一抽象（`recorder/lib_platform.sh`）**：自动识别 `youtube` / `x` / `generic`，按平台组装拉流、cookies、代理、PO Token 与状态探测参数，后续接入更多平台只需扩展一个分支。
 - **录像与推流彻底解耦**：主录、影子备份录、OBS RTMP 推流各自独立拉流，杜绝 `tee` 或单进程双输出导致的背压拖垮录制。
 - **双路防断录（Primary + Shadow）**：两路独立拉流写入不同 `run_<时间戳>/` 目录，分片命名 `s<段序>_<片号>.ts` 单调递增，物理上防止覆盖旧分片。
-- **字节看门狗 + 缺口台账**：每 5 秒检测最新分片字节增长，静默超时自动递归清理整棵管道进程树并 2 秒重连，真实缺口写入 `gaps.jsonl`。
+- **弱网与卡顿差异化策略（核心）**：
+  - **转播链路（`obs_push.sh`，低延迟优先）**：禁用重连前强制探测、`-fflags nobuffer+discardcorrupt -flags low_delay -rw_timeout 15000000`、`--fragment-retries 3`；通过 `ffmpeg -progress` 看门狗（默认 `OBS_STALL_SEC=15s`）一旦卡顿立即杀管道 1s 快重连，**宁可闪断也不攒延迟/冻屏**。
+  - **录像链路（`rec_stream.sh`，完整性优先）**：`--retries infinite --fragment-retries infinite` + `-fflags +genpts+igndts -err_detect ignore_err` 抗编码抖动与花屏包；采用**错峰看门狗**（主录默认 `30s` 抗主播端短卡不误断，影子录默认 `20s` 遇本地假死更早切线），两路互补最大化视频完整性；支持 `LIVE_FROM_START=1`（YouTube DVR 补录开播前段）。
 - **Preflight 闸门**：开录前先用 `yt-dlp -F` 验证可拿到真实视频流（过滤 YouTube storyboard-only 假成功），避免开播后 0 字节空录。
 - **实时字节监控面板**：`monitor/rec_monitor.py`（`http://127.0.0.1:8787`）每 2 秒刷新主录/影子录总量、写入速率、PID 存活、缺口统计与 OBS 推流状态。
 

@@ -32,7 +32,9 @@ mkdir -p "$ROOT"
 export URL TITLE BASE PLATFORM STREAM_KEY RTMP HLS_URL
 export PROXY CK X_CK YTDLP YT_EXTRA
 export SEG_SECONDS="${SEG_SECONDS:-300}"
-export STALL_SEC="${STALL_SEC:-20}"
+export PRIMARY_STALL_SEC="${PRIMARY_STALL_SEC:-30}"
+export SHADOW_STALL_SEC="${SHADOW_STALL_SEC:-20}"
+export OBS_STALL_SEC="${OBS_STALL_SEC:-15}"
 
 # Preflight 闸门: 开录前验证是否能拿到真实视频流
 if [ "$SKIP_PREFLIGHT" != "1" ]; then
@@ -58,9 +60,9 @@ start() {
     echo "[ok] $name PID=$!"
 }
 
-start "主录"    "$ROOT/.primary.pid"  bash "$DIR/rec_stream.sh"
+STALL_SEC="$PRIMARY_STALL_SEC" start "主录"    "$ROOT/.primary.pid"  bash "$DIR/rec_stream.sh"
 sleep 2
-ROLE=shadow start "影子录" "$ROOT/.shadow.pid" bash "$DIR/rec_stream.sh"
+ROLE=shadow STALL_SEC="$SHADOW_STALL_SEC" start "影子录" "$ROOT/.shadow.pid" bash "$DIR/rec_stream.sh"
 PIDFILE="$ROOT/.obs.pid" start "OBS推流" "$ROOT/.obs.pid" bash "$DIR/obs_push.sh"
 
 if pgrep -f "rec_monitor.py" >/dev/null 2>&1; then
