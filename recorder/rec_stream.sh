@@ -121,6 +121,7 @@ log "===== 启动 | platform=$PLATFORM | role=$ROLE | seg=${SEG_SECONDS}s stall=
 log "目录 $RUN"
 
 fails=0
+ended_hits=0
 while :; do
     SEQ=$((SEQ+1))
     segpre=$(printf '%03d' "$SEQ")
@@ -172,20 +173,30 @@ while :; do
         "$PLATFORM" "$ROLE" "$(basename "$RUN")" "$SEQ" "$gapsec" "$(date '+%F %T')" >>"$GAPS"
     log "■ 第 $SEQ 段结束 (存活 ${alive}s), 缺口 ${gapsec}s"
 
-    if [ "$alive" -lt 15 ]; then fails=$((fails+1)); else fails=0; fi
+    if [ "$alive" -lt 15 ]; then fails=$((fails+1)); else fails=0; ended_hits=0; fi
 
+    # 下播判定只认平台直播状态 (live_status)，绝不因流断线次数而擅自停录
     if [ "$fails" -ge 3 ]; then
         st=$(probe_live_status "$URL" "$PLATFORM")
-        log "连续 ${fails} 次秒退 → 探测=$st"
+        log "连续 ${fails} 次秒退 → 平台直播状态=$st"
         if [ "$st" = "ended" ]; then
-            log "📴 确认下播"
-            break
+            ended_hits=$((ended_hits+1))
+            if [ "$ended_hits" -ge 2 ]; then
+                log "📴 连续 ${ended_hits} 次确认平台状态为 ended，正式下播收尾"
+                break
+            fi
+            log "⚠️ 首次探测到 ended，15s 后二次复核防误判"
+            sleep 15
+            continue
         fi
-        if [ "$fails" -ge 10 ]; then
-            log "❌ 连续 ${fails} 次失败, 停止 (最后探测=$st)"
-            break
-        fi
-        sleep 10
+        ended_hits=0
+        # 直播间仍在线 (live/upcoming) 或探测异常 (unknown)：不退出，退避等待主播恢复
+        local_wait=15
+        [ "$fails" -ge 6 ] && local_wait=30
+        [ "$fails" -ge 12 ] && local_wait=60
+        log "⏳ 直播间未下播 (status=$st)，${local_wait}s 后重试等待恢复"
+        sleep "$local_wait"
+        continue
     fi
     sleep 2
 done

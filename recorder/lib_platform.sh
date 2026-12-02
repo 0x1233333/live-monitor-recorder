@@ -73,7 +73,7 @@ probe_live_status() {
             echo "live" ;;
         *is_upcoming*)
             echo "upcoming" ;;
-        *"not currently live"*|*was_live*|*"Video unavailable"*|*"This live event"*|*"not live"*|*"Broadcast has ended"*)
+        *was_live*|*post_live*|*"not currently live"*|*"Video unavailable"*|*"This live event"*|*"Broadcast has ended"*)
             echo "ended" ;;
         *)
             # X/Twitter 部分直播 live_status 可能返回 NA，但 -F 有真实流
