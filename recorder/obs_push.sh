@@ -28,6 +28,7 @@ DIR="${DIR:-./relay}"
 PIDFILE="${PIDFILE:-}"
 FORMAT="${FORMAT:-best}"
 OBS_STALL_SEC="${OBS_STALL_SEC:-15}"
+OBS_BOOT_SEC="${OBS_BOOT_SEC:-35}"
 LOG="$DIR/obs_push.log"
 PROG="$DIR/obs_progress_${STREAM_KEY}.txt"
 mkdir -p "$DIR"
@@ -91,17 +92,19 @@ while true; do
     ) &
     CHILD=$!
     seg_start=$(date +%s)
-    last_m=""; silent=0
+    last_m=""; silent=0; started=0
     while kill -0 "$CHILD" 2>/dev/null; do
         sleep 5
         cur_m=$(progress_marker)
         if [ -n "$cur_m" ] && [ "$cur_m" != "$last_m" ]; then
-            last_m="$cur_m"; silent=0
+            last_m="$cur_m"; silent=0; started=1
         else
             silent=$((silent+5))
         fi
-        if [ "$silent" -ge "$OBS_STALL_SEC" ]; then
-            log "⚡ 推流卡顿 ${silent}s → 立即断开重追最新进度"
+        limit="$OBS_STALL_SEC"
+        [ "$started" -eq 0 ] && limit="$OBS_BOOT_SEC"
+        if [ "$silent" -ge "$limit" ]; then
+            log "⚡ 推流卡顿 ${silent}s (started=$started) → 立即断开重追最新进度"
             kill_tree KILL "$CHILD"
             break
         fi
